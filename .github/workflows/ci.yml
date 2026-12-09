@@ -1,0 +1,132 @@
+name: Release checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Rebuild the books from the sample bank export and verify them
+        run: |
+          npm run treasury -- reconstruct examples/sample-coop-bank.csv --db "$RUNNER_TEMP/demo.db"
+          npm run treasury -- verify --db "$RUNNER_TEMP/demo.db"
+          test "$(sqlite3 "$RUNNER_TEMP/demo.db" 'PRAGMA quick_check')" = "ok"
+      - name: Build the production image
+        run: docker build --tag raise-treasury:${{ github.sha }} .
+      - name: Refuse production startup without the persistent volume
+        run: |
+          if docker run --rm raise-treasury:${{ github.sha }} node -e 'process.exit(0)'; then
+            echo 'Production image started without /data mounted.' >&2
+            exit 1
+          fi
+      - name: Boot the image against a persistent volume seeded with the verified sample books
+        env:
+          RAISE_SECRET: "synthetic-ci-session-secret-1234567890"
+          RAISE_PAYEE_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+          RAISE_TREASURER_PASSWORD: "synthetic-ci-recovery-password"
+          GOOGLE_CLIENT_ID: "synthetic-ci-google-client"
+          GOOGLE_CLIENT_SECRET: "synthetic-ci-google-secret"
+          GOOGLE_BOOTSTRAP_EMAIL: "ci-treasurer@example.invalid"
+          OPENAI_API_KEY: "synthetic-ci-openai-key"
+          RAISE_RESEND_API_KEY: "synthetic-ci-resend-key"
+          RAISE_RESEND_WEBHOOK_SECRET: "synthetic-ci-webhook-secret"
+          RAISE_BACKUP_KEY: "1111111111111111111111111111111111111111111111111111111111111111"
+          AWS_ENDPOINT_URL: "https://object-storage.example.invalid"
+          AWS_ACCESS_KEY_ID: "synthetic-ci-access"
+          AWS_SECRET_ACCESS_KEY: "synthetic-ci-secret"
+          AWS_S3_BUCKET_NAME: "synthetic-ci-bucket"
+          AWS_DEFAULT_REGION: "eu-west-1"
+        run: |
+          docker volume create raise-treasury-smoke
+          # The app refuses to start on an empty volume, so seed it with the
+          # sample books the previous step rebuilt and verified. The entrypoint
+          # only chowns /data and its subdirectories, so hand the file to the
+          # image's unprivileged node user here.
+          docker run --rm --entrypoint sh \
+            --mount source=raise-treasury-smoke,target=/data \
+            --mount type=bind,source="$RUNNER_TEMP/demo.db",target=/seed/demo.db,readonly \
+            raise-treasury:${{ github.sha }} \
+            -c 'cp /seed/demo.db /data/treasury.db && chown node:node /data/treasury.db'
+          start_smoke() {
+            docker run --detach --rm --name raise-treasury-smoke \
+              --mount source=raise-treasury-smoke,target=/data \
+              --env NODE_ENV=production \
+              --env RAISE_DISABLE_SCHEDULER=true \
+              --env RAISE_PUBLIC_URL=https://treasury.example.org \
+              --env RAISE_EMAIL_DELIVERY_ENABLED=false \
+              --env RAISE_SECRET \
+              --env RAISE_PAYEE_KEY \
+              --env RAISE_TREASURER_PASSWORD \
+              --env GOOGLE_CLIENT_ID \
+              --env GOOGLE_CLIENT_SECRET \
+              --env GOOGLE_BOOTSTRAP_EMAIL \
+              --env OPENAI_API_KEY \
+              --env RAISE_RESEND_API_KEY \
+              --env RAISE_RESEND_WEBHOOK_SECRET \
+              --env RAISE_BACKUP_KEY \
+              --env AWS_ENDPOINT_URL \
+              --env AWS_ACCESS_KEY_ID \
+              --env AWS_SECRET_ACCESS_KEY \
+              --env AWS_S3_BUCKET_NAME \
+              --env AWS_DEFAULT_REGION \
+              --publish 127.0.0.1:18080:8080 \
+              raise-treasury:${{ github.sha }}
+          }
+          wait_for_health() {
+            for attempt in $(seq 1 30); do
+              if curl --fail --silent http://127.0.0.1:18080/healthz | grep --quiet '^ok$'; then
+                return 0
+              fi
+              if [ "$attempt" = 30 ]; then
+                docker logs raise-treasury-smoke
+                return 1
+              fi
+              sleep 1
+            done
+          }
+          # `docker stop` returns once the container has halted, but the --rm
+          # cleanup that frees the name happens asynchronously afterwards. The
+          # restart test reuses the same name immediately, so without waiting for
+          # the name to be released it races the daemon's reaper and fails with
+          # "container name is already in use".
+          stop_smoke() {
+            docker stop raise-treasury-smoke >/dev/null
+            for attempt in $(seq 1 30); do
+              if ! docker container inspect raise-treasury-smoke >/dev/null 2>&1; then
+                return 0
+              fi
+              if [ "$attempt" = 30 ]; then
+                echo 'Container name was not released within 30s of stopping.' >&2
+                return 1
+              fi
+              sleep 1
+            done
+          }
+          start_smoke
+          wait_for_health
+          test "$(docker exec raise-treasury-smoke stat -c %U /data/treasury.db)" = node
+          stop_smoke
+          start_smoke
+          wait_for_health
+          test "$(docker exec raise-treasury-smoke stat -c %U /data/treasury.db)" = node
+          stop_smoke
+          docker volume rm raise-treasury-smoke

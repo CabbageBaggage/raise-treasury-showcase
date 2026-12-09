@@ -1,0 +1,11 @@
+data/
+out/
+snapshots/
+node_modules/
+tests/
+.git/
+*.db
+*.db-wal
+*.db-shm
+*.csv
+.env

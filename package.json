@@ -1,0 +1,28 @@
+{
+  "name": "raise-treasury",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Finance system for RAISE: A Celebration of Giving",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "email-gallery": "node scripts/render-email-gallery.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test 'tests/**/*.test.ts'",
+    "treasury": "node src/cli.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.3.0",
+    "typescript": "^5.9.2"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1107.0",
+    "fflate": "0.8.3",
+    "heic-convert": "^2.1.0",
+    "heic-to": "^1.5.2",
+    "openai": "^7.4.0",
+    "tar": "^7.5.22"
+  }
+}

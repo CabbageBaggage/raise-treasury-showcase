@@ -1,0 +1,13 @@
+List of transactions,,,,,,,,,
+Transactions List:,,,,,,,,,
+,Transaction date,Account Number,Bank reference,Type of payment,Customer reference,Amount (GBP),Additional Info,,
+,25/11/2025,1234567890123456,AMF TRANSFER TEST,Standing Order,Fictional Charity Test,-8172.33,11112222333344,,
+,20/11/2025,1234567890123456,TESTPAY26,Faster Payment,Fictional Payments Ltd,12345.67,22223333444455,,
+,15/10/2025,1234567890123456,DUPLICATE TEST,Standing Order,Fictional Payee C,-36.7,33334444555566,,
+,15/10/2025,1234567890123456,DUPLICATE TEST,Standing Order,Fictional Payee C,-36.7,33334444555566,,
+,10/10/2025,1234567890123456,004455,Commission,FEES,-2.5,00000000000000,,
+,05/10/2025,1234567890123456,5555666677778888 CARD,Purchase,9999 CARD*FAKE SUPPLIER,-19.99,,,
+,01/10/2025,1234567890123456,GIFT REF,Faster Payment,"Doe, Jane",100.00,45678901234567,,
+,20/09/2025,1234567890123456,,Standing Order,Fictional Payee B,-15.50,56789012345678,,
+,12/09/2025,1234567890123456,TEST 11-8-25,Standing Order,Fictional Payee A,-20.00,67890123456789,,
+Date and Time: ,,10/08/2026 11:25 PM,,,,,,Page 1 of, 1

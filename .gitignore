@@ -1,0 +1,27 @@
+node_modules/
+dist/
+.DS_Store
+
+# Generated output
+out/
+snapshots/
+
+# Local databases. The app builds its database from a bank export; see README.
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Real financial data never belongs in this repository.
+data/
+
+# Secrets
+.env
+.env.*
+.raise-auth.json
+
+# Receipt images uploaded at runtime
+/receipts/
+
+# Local backup bundles (can contain receipt images)
+/backups/
